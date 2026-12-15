@@ -1,0 +1,16 @@
+.env
+*.pyc
+__pycache__/
+.pytest_cache/
+data/cache/
+data/evaluations/
+data/sovereignlab.db
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+*.log
+notebooks/.ipynb_checkpoints/
