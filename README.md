@@ -2,7 +2,7 @@
 
 **Run it privately. Measure it properly. Optimize it intelligently.**
 
-A local-first AI model deployment and optimization platform for Windows 11, CPU-first. No GPU required. No cloud. No telemetry.
+A local-first AI model deployment and optimization platform. No GPU required. No cloud. No telemetry.
 
 ---
 
@@ -28,47 +28,59 @@ SovereignLab is a Streamlit application that connects to your local [Ollama](htt
 
 ---
 
-## Requirements
+## Stack
 
-- **Windows 11** (also works on Windows 10)
-- **Python 3.11 or later** (tested on Python 3.14)
-- **[Ollama](https://ollama.com/download)** — download and install from ollama.com
-- At least one model pulled via `ollama pull`
-
-> No CUDA, no GPU, no cloud account needed.
+| Layer | Technology |
+|-------|-----------|
+| UI | Streamlit 1.35+ |
+| Inference | Ollama (HTTP API via httpx — no Python SDK) |
+| Config | Pydantic Settings + python-dotenv |
+| Storage | SQLite with WAL mode |
+| Evaluation | rouge-score, HuggingFace datasets |
+| Hardware | psutil |
+| Tests | pytest |
 
 ---
 
-## Installation
+## Requirements
 
-```powershell
+- **Python 3.10 or later** (tested on 3.12 and 3.14)
+- **[Ollama](https://ollama.com/download)** installed and running (required for inference features)
+- At least one model pulled via `ollama pull`
+
+> **Local-first by design.** The Playground, Evaluations, Comparison and Inference Lab pages all require a running Ollama instance. The Cost Analysis, Fine-Tuning and History pages work without Ollama.
+
+---
+
+## Local Installation (Windows / macOS / Linux)
+
+```bash
 # 1. Enter the project folder
 cd SovereignLab
 
-# 2. Create a virtual environment (recommended)
+# 2. Create a virtual environment (Python 3.10+)
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+
+# Windows
+.venv\Scripts\activate
+
+# macOS / Linux
+source .venv/bin/activate
 
 # 3. Install dependencies
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 
 # 4. Copy the environment template
-copy .env.example .env
+cp .env.example .env
 # Edit .env only if your Ollama runs on a non-default host/port
-```
 
----
-
-## Running the app
-
-```powershell
-# 1. Make sure Ollama is running
+# 5. Start Ollama (in a separate terminal)
 ollama serve
 
-# 2. Install at least one model (first time only)
+# 6. Install at least one model (first time only)
 ollama pull llama3.2:3b
 
-# 3. Launch SovereignLab
+# 7. Launch SovereignLab
 streamlit run app.py
 ```
 
@@ -78,7 +90,7 @@ The app opens at **http://localhost:8501**.
 
 ## Running Tests
 
-```powershell
+```bash
 # Unit tests — no Ollama required
 python -m pytest
 
@@ -89,13 +101,98 @@ python -m pytest -m integration -v
 python tests/smoke_test.py
 ```
 
-Current baseline: **45 unit tests pass**, 3 integration tests pass with a live Ollama.
+Current baseline: **45 unit tests pass**, 3 integration tests pass with live Ollama.
+
+---
+
+## Deployment
+
+### Option 1 — Docker Compose (recommended for self-hosted)
+
+This is the cleanest way to run SovereignLab with Ollama on a VM or home server.
+
+```bash
+# Start both Ollama and SovereignLab
+docker compose up -d
+
+# Pull a model into the Ollama container (first time only)
+docker exec sovereignlab-ollama ollama pull llama3.2:3b
+
+# View logs
+docker compose logs -f sovereignlab
+```
+
+The app is available at `http://<your-server-ip>:8501`.
+
+**How it works:** `docker-compose.yml` starts Ollama as a sidecar service. The app container connects to it via `OLLAMA_HOST=http://ollama:11434`. Both containers share a named Docker network. Model weights are persisted in a named volume (`ollama_models`). Experiment data is persisted in `sovereignlab_data`.
+
+**Scaling / GPU:** To enable GPU inference inside the Ollama container, add `deploy.resources.reservations.devices` to the `ollama` service in `docker-compose.yml` per the [Ollama Docker documentation](https://hub.docker.com/r/ollama/ollama).
+
+### Option 2 — Docker only (no Compose)
+
+```bash
+# Build the image
+docker build -t sovereignlab .
+
+# Run, connecting to a host-side Ollama
+docker run -p 8501:8501 \
+  -e OLLAMA_HOST=http://host.docker.internal:11434 \
+  -v sovereignlab_data:/app/data \
+  sovereignlab
+```
+
+### Option 3 — Streamlit Community Cloud
+
+> ⚠️ **Deployment blocker: Ollama cannot run on Streamlit Community Cloud.**
+>
+> Streamlit's shared infrastructure does not allow running arbitrary system binaries. The Playground, Evaluations, Comparison and Inference Lab pages will display "Ollama is not running" unless `OLLAMA_HOST` points to an accessible external Ollama endpoint.
+
+**If you have an external Ollama endpoint** (e.g., Ollama running on a home server or VPS with a public address):
+
+1. Fork / push this repo to GitHub.
+2. Go to [share.streamlit.io](https://share.streamlit.io) → New app.
+3. Select `app.py` as the entry point.
+4. Under **Advanced settings → Secrets**, add:
+   ```toml
+   OLLAMA_HOST = "http://your-server:11434"
+   ```
+5. Deploy.
+
+**If you do not have an external Ollama endpoint:** Deploy on a VM instead (Option 1 or 2 above).
+
+**What works on Community Cloud without Ollama:**
+- Home page (shows "Ollama offline" status)
+- Cost Analysis (pure calculator)
+- Fine-Tuning guide (static content)
+- Experiment History (empty on fresh deployment, since the database is ephemeral)
+
+### Option 4 — Bare VM / VPS
+
+```bash
+# On the server: install Ollama
+curl -fsSL https://ollama.com/install.sh | sh
+ollama serve &
+ollama pull llama3.2:3b
+
+# Install Python 3.12
+apt install python3.12 python3.12-venv -y
+
+# Clone and run
+git clone <your-repo> SovereignLab
+cd SovereignLab
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+For production, run behind a reverse proxy (nginx/Caddy) with HTTPS.
 
 ---
 
 ## Environment Variables
 
 All variables are optional. Copy `.env.example` to `.env` to configure them.
+In Docker / Streamlit Cloud, set them as environment variables or secrets.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -114,7 +211,7 @@ API keys are never logged or displayed in the UI.
 - **Local-first by default.** No telemetry, no analytics.
 - No external API calls without your explicit action.
 - Datasets (BillSum, PubMedQA) ask for download consent before fetching.
-- API keys are stored in `.env` only — never in source code or logs.
+- API keys are stored in `.env` or environment variables only — never in source code or logs.
 - No automatic model downloads.
 - No user data uploaded automatically.
 
@@ -126,7 +223,7 @@ API keys are never logged or displayed in the UI.
 SovereignLab/
 ├── app.py                      # Streamlit entry point + navigation
 ├── .streamlit/
-│   └── config.toml             # Light theme configuration
+│   └── config.toml             # Light theme + server settings
 ├── views/                      # One file per page
 │   ├── _ui.py                  # Shared UI helpers
 │   ├── overview.py             # Home dashboard
@@ -141,7 +238,7 @@ SovereignLab/
 ├── src/
 │   ├── config.py               # Pydantic Settings (env-driven)
 │   ├── hardware/               # Real CPU / RAM detection (psutil)
-│   ├── runtimes/               # Ollama HTTP client (httpx, no SDK)
+│   ├── runtimes/               # Ollama HTTP client (httpx)
 │   ├── evaluation/             # ROUGE metrics, dataset loaders
 │   ├── inference/              # Threading-based load tester
 │   ├── costing/                # Cost comparison calculator
@@ -150,9 +247,10 @@ SovereignLab/
 ├── tests/                      # pytest unit + integration tests
 ├── notebooks/
 │   └── optional_lora_colab.ipynb
-├── data/                       # Runtime data — gitignored
-│   ├── sovereignlab.db         # Experiment database
-│   └── cache/                  # Dataset cache
+├── Dockerfile                  # Container image
+├── docker-compose.yml          # App + Ollama stack
+├── runtime.txt                 # Python 3.12 for Streamlit Cloud
+├── packages.txt                # No OS packages required
 ├── requirements.txt
 ├── requirements-optional.txt   # LoRA / llama-cpp extras (commented out)
 ├── .env.example
@@ -168,34 +266,21 @@ SovereignLab/
 | "Ollama is not running" banner | Run `ollama serve` in a terminal |
 | No models listed | Run `ollama pull llama3.2:3b` |
 | Slow inference | Expected on CPU. llama3.2:3b is fastest for CPU-only setups. |
-| `ModuleNotFoundError` | Activate your venv: `.venv\Scripts\Activate.ps1`, then `pip install -r requirements.txt` |
+| `ModuleNotFoundError` | Activate your venv, then `pip install -r requirements.txt` |
 | Port 8501 already in use | `streamlit run app.py --server.port 8502` |
 | Datasets won't load | The consent gate must be accepted in the Evaluations page UI |
+| Docker: can't reach Ollama | Set `OLLAMA_HOST=http://ollama:11434` when using docker-compose |
 
 ---
 
 ## Known Limitations
 
-- **Streaming TTFT**: Available in streaming mode only. Non-streaming `/api/generate` does not expose time-to-first-token.
-- **GPU detection**: Uses `wmic` on Windows — detects display adapters, not compute GPUs. Intel Arc and AMD GPUs show as CPU-only.
-- **BillSum / PubMedQA**: Small subsets (2–10 items) for CPU feasibility. Results are estimates, not official benchmark scores.
-- **Concurrency**: Ollama's default CPU mode processes requests sequentially. `concurrency > 1` queues at the backend.
-- **Local fine-tuning**: Not practical on CPU-only hardware. Use the Google Colab notebook instead.
-- **llama.cpp**: Not included (optional; requires a manual Windows build).
-
----
-
-## Stack
-
-| Layer | Technology |
-|-------|-----------|
-| UI | Streamlit 1.68+ |
-| Inference | Ollama (HTTP API via httpx — no Python SDK) |
-| Config | Pydantic Settings + python-dotenv |
-| Storage | SQLite with WAL mode |
-| Evaluation | rouge-score, HuggingFace datasets |
-| Hardware | psutil |
-| Tests | pytest |
+- **Streaming TTFT**: Available in streaming mode only.
+- **GPU detection**: Uses `wmic` on Windows — detects display adapters, not compute GPUs.
+- **BillSum / PubMedQA**: Small subsets (2–10 items). Results are estimates, not official scores.
+- **Concurrency**: Ollama's default CPU mode processes requests sequentially.
+- **Local fine-tuning**: Not practical on CPU-only hardware. Use the Colab notebook.
+- **SQLite on cloud**: The experiment database is ephemeral on Streamlit Community Cloud.
 
 ---
 

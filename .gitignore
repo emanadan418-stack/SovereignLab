@@ -12,5 +12,7 @@ build/
 venv/
 .DS_Store
 Thumbs.db
+*.db-shm
+*.db-wal
 *.log
 notebooks/.ipynb_checkpoints/
