@@ -90,6 +90,12 @@ The app opens at **http://localhost:8501**.
 
 ## Running Tests
 
+Tests require the development dependencies. Install them before running:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
 ```bash
 # Unit tests — no Ollama required
 python -m pytest
@@ -102,6 +108,8 @@ python tests/smoke_test.py
 ```
 
 Current baseline: **45 unit tests pass**, 3 integration tests pass with live Ollama.
+
+> **Production vs development install:** `requirements.txt` contains only the runtime dependencies used by the application. `requirements-dev.txt` adds `pytest` and `pytest-asyncio` on top. Docker and Streamlit Community Cloud use `requirements.txt` only.
 
 ---
 
@@ -284,6 +292,26 @@ SovereignLab/
 
 ---
 
+## Dataset Citations
+
+Both BillSum and PubMedQA are **optional, on-demand evaluation datasets**. They are not bundled with this repository. Each is downloaded from HuggingFace Hub only after the user ticks an explicit consent checkbox in the Evaluations page. After the first download, a small subset is cached in `data/cache/` (which is git-ignored). The datasets are used solely for inference evaluation — no model weights are modified.
+
+> **Licence note:** The HuggingFace packaging of these datasets carries its own licence. That licence does not automatically establish rights over all underlying source material (journal articles, legislative texts). Users are responsible for reviewing the terms of any dataset they download.
+
+**BillSum**
+Green, N., Luu, K., Thai, K., & Garg, N. (2019). Neural Summarization of Legislative Bills. HuggingFace dataset [`billsum`](https://huggingface.co/datasets/billsum).
+
+**PubMedQA**
+Jin, Q., Dhingra, B., Liu, Z., Cohen, W., & Lu, X. (2019). PubMedQA: A Dataset for Biomedical Research Question Answering. HuggingFace dataset [`pubmed_qa`](https://huggingface.co/datasets/pubmed_qa).
+
+**Custom benchmark**
+The five custom instruction-following prompts embedded in `src/evaluation/datasets.py` are entirely synthetic. They were written as part of this project and carry no external provenance.
+
+**Colab notebook**
+`notebooks/optional_lora_colab.ipynb` contains two synthetic toy examples (2+2=4, capital of France) used only to demonstrate dataset formatting. No real or proprietary data is included.
+
+---
+
 ## License
 
-MIT
+[MIT](LICENSE)

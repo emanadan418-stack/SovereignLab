@@ -2,9 +2,13 @@
 *.pyc
 __pycache__/
 .pytest_cache/
-data/cache/
-data/evaluations/
-data/sovereignlab.db
+data/*
+!data/cache/
+!data/evaluations/
+data/cache/*
+data/evaluations/*
+!data/cache/.gitkeep
+!data/evaluations/.gitkeep
 *.egg-info/
 dist/
 build/
